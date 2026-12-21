@@ -2,14 +2,17 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { OfflineBanner } from "./OfflineBanner";
 import { Footer, Header } from "./SiteChrome";
+import { ThemeProvider } from "./ThemeProvider";
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const embedded = pathname === "/widget" || pathname === "/widget/";
 
   return (
-    <>
+    <ThemeProvider>
+      <OfflineBanner />
       {!embedded ? (
         <>
           <a href="#main-content" className="skip-link">
@@ -22,6 +25,6 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         <div className={embedded ? "widget-wrap" : "wrap"}>{children}</div>
       </main>
       {!embedded ? <Footer /> : null}
-    </>
+    </ThemeProvider>
   );
 }
