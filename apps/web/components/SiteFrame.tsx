@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { CookieConsentBanner } from "./CookieConsentBanner";
 import { BackToTop } from "./BackToTop";
 import { Footer, Header } from "./SiteChrome";
 import { ThemeProvider } from "./ThemeProvider";
@@ -27,6 +28,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         </div>
       </main>
       {!embedded ? <Footer /> : null}
+      {!embedded ? <CookieConsentBanner /> : null}
       {!embedded ? <BackToTop /> : null}
     </>
   );

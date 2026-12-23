@@ -63,6 +63,9 @@ environment variables.
 | `prepareSetReporter(admin, reporter, role, name)` | unsigned XDR; `name` must be 1–64 UTF-8 bytes |
 | `prepareRevoke(admin, reporter)` | unsigned XDR |
 | `estimateFee(operation)` | resource fee in stroops via simulation, or `0` on error |
+| `simulate(xdrOrOperation, opts?)` | `SimulationResult` dry-run without broadcasting (`ok`, `result`, `error`, `minResourceFee`, `auth`, `events`) |
+| `simulatePrepared(xdr)` | `SimulationResult` for a prepared unsigned XDR |
+| `simulateOperation(op, opts?)` | `SimulationResult` for a bare operation |
 | `submit(signedXdr)` | transaction hash, after it succeeds |
 
 A failed simulation throws `ContractCallError`. For contract errors its `code`
@@ -140,6 +143,7 @@ const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 | `reportHistory(sac, limit?)` | `GET /v1/assets/{sac}/reports` |
 | `reporters()` | `GET /v1/reporters` |
 | `reporterReports(address, { limit?, before?, asset? })` | `GET /v1/reporters/{address}/reports`, paged with `nextBefore` |
+| `reporterReportsAll(address, query?, { maxPages? })` | every page of reporter history merged, with `complete` and `pages` |
 | `network()` | `GET /v1/network` |
 | `breakdown(hash)` | `GET /v1/breakdowns/{hash}` (raw bytes) |
 
@@ -155,6 +159,10 @@ const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 | `DEFAULT_MIN_BPS` | ratio default, 10,000 (100%) |
 | `sacAddress(code, issuer, passphrase)` | the asset's SAC address |
 | `sha256Hex(bytes)` / `matchesHash(bytes, hex)` | document checks |
+| `RequestDeduplicator` | merges concurrent identical async queries |
+| `collectPages(fetchPage, { maxPages? })` | walks a cursor-paginated query with loop guards |
+| `collectReporterReports(fetchPage, { maxPages? })` | walks every page of a reporter's report history |
+| `OfflineCoverageCache` | IndexedDB-backed last-known coverage fallback (`IndexedDbStore`, `MemoryStore`) |
 
 `coverageStatus` defaults `maxAgeSeconds` to `DEFAULT_MAX_AGE_SECONDS` and
 `minBps` to `DEFAULT_MIN_BPS` (100%), so its default behaviour is unchanged. A

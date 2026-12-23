@@ -14,6 +14,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
+import { RequestDeduplicator } from "./dedupe";
 import { RegistryError, describeError, parseContractErrorCode } from "./errors";
 import { TESTNET } from "./networks";
 import type {
@@ -62,6 +63,32 @@ export interface SubmitOptions {
   retries?: number;
   /** Delay before the first retry; doubles each time. Default 500. */
   retryDelayMs?: number;
+}
+
+/** Options for building a transaction from a bare operation for simulation. */
+export interface SimulateOptions {
+  /** Transaction source account. Defaults to a throwaway account for read-only calls. */
+  source?: string;
+  /** Base fee per operation in stroops, as a string or number. */
+  fee?: string | number;
+  /** Seconds the transaction stays valid. Default 300. */
+  timeoutSeconds?: number;
+}
+
+/** Result of a dry-run simulation; nothing is signed or broadcast. */
+export interface SimulationResult {
+  /** True when the RPC simulated the transaction without an error. */
+  ok: boolean;
+  /** Decoded native return value, or null when there is none. */
+  result: unknown;
+  /** RPC simulation error text when `ok` is false. */
+  error: string | undefined;
+  /** Resource fee in stroops the RPC estimates, as a string. */
+  minResourceFee: string;
+  /** Authorization entries the call would require. */
+  auth: readonly unknown[];
+  /** Diagnostic events emitted during simulation. */
+  events: readonly unknown[];
 }
 
 /** The SAC address of a classic asset on a given network. */
@@ -203,6 +230,7 @@ export interface ReservePostArgs {
 /** Shared RPC plumbing: simulated reads and prepared (unsigned) transactions. */
 export abstract class ContractClient {
   private _server: rpc.Server | undefined;
+  private readonly inflightReads = new RequestDeduplicator();
 
   constructor(protected readonly network: NetworkConfig) {
     this._server = undefined;
@@ -215,7 +243,18 @@ export abstract class ContractClient {
     return this._server;
   }
 
-  protected async read(contract: Contract, method: string, args: xdr.ScVal[]): Promise<unknown> {
+  protected read(contract: Contract, method: string, args: xdr.ScVal[]): Promise<unknown> {
+    const key = `${contract.contractId()}|${method}|${args
+      .map((a) => a.toXDR("base64"))
+      .join(",")}`;
+    return this.inflightReads.run(key, () => this.readUncached(contract, method, args));
+  }
+
+  private async readUncached(
+    contract: Contract,
+    method: string,
+    args: xdr.ScVal[],
+  ): Promise<unknown> {
     const tx = new TransactionBuilder(new Account(READ_SOURCE, "0"), {
       fee: BASE_FEE,
       networkPassphrase: this.network.networkPassphrase,
@@ -229,6 +268,85 @@ export abstract class ContractClient {
     }
     const retval = sim.result?.retval;
     return retval ? scValToNative(retval) : null;
+  }
+
+  /**
+   * Dry-run a transaction without signing, submitting or broadcasting it.
+   *
+   * Accepts a prepared transaction XDR (from any `prepare*` method) or a bare
+   * operation. Returns the decoded return value, required auth entries,
+   * diagnostic events and estimated resource fee. A contract or simulation
+   * error is reported as `{ ok: false, error }` instead of thrown.
+   */
+  async simulate(
+    input: string | xdr.Operation,
+    opts: SimulateOptions = {},
+  ): Promise<SimulationResult> {
+    const tx =
+      typeof input === "string"
+        ? TransactionBuilder.fromXDR(input, this.network.networkPassphrase)
+        : await this.buildSimulationTx(input, opts);
+    let sim: rpc.Api.SimulateTransactionResponse;
+    try {
+      sim = await this.server.simulateTransaction(tx);
+    } catch (err) {
+      return {
+        ok: false,
+        result: null,
+        error: err instanceof Error ? err.message : String(err),
+        minResourceFee: "0",
+        auth: [],
+        events: [],
+      };
+    }
+    if (rpc.Api.isSimulationError(sim)) {
+      return {
+        ok: false,
+        result: null,
+        error: sim.error,
+        minResourceFee: "0",
+        auth: [],
+        events: [],
+      };
+    }
+    const retval = sim.result?.retval;
+    let result: unknown = null;
+    if (retval) {
+      try {
+        result = scValToNative(retval);
+      } catch {
+        result = retval;
+      }
+    }
+    return {
+      ok: true,
+      result,
+      error: undefined,
+      minResourceFee: String(sim.minResourceFee ?? "0"),
+      auth: sim.result?.auth ?? [],
+      events: sim.events ?? [],
+    };
+  }
+
+  /** Dry-run a bare operation. Alias of `simulate(operation, opts)`. */
+  simulateOperation(
+    operation: xdr.Operation,
+    opts: SimulateOptions = {},
+  ): Promise<SimulationResult> {
+    return this.simulate(operation, opts);
+  }
+
+  private async buildSimulationTx(op: xdr.Operation, opts: SimulateOptions) {
+    const account = opts.source
+      ? await this.server.getAccount(opts.source)
+      : new Account(READ_SOURCE, "0");
+    return new TransactionBuilder(account, {
+      fee: String(opts.fee ?? BASE_FEE),
+      networkPassphrase: this.network.networkPassphrase,
+    })
+      .addOperation(op)
+      .setTimeout(opts.timeoutSeconds ?? 300)
+      .build();
   }
 
   protected async prepare(
@@ -492,6 +610,16 @@ export class PlimsollContracts extends ContractClient {
       u32(minTier),
     ]);
     return v === true;
+  }
+
+  /**
+   * Dry-run any prepared write transaction without broadcasting it.
+   *
+   * Convenience wrapper around {@link simulate} for a prepared XDR returned by
+   * `prepareListAsset`, `preparePostReserve`, `prepareDisputeReport`, etc.
+   */
+  simulatePrepared(xdrString: string): Promise<SimulationResult> {
+    return this.simulate(xdrString);
   }
 
   // -- writes: return prepared, unsigned transaction XDR --

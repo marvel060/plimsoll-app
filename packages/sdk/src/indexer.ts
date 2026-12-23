@@ -1,6 +1,8 @@
 /** Typed client for the plimsoll-indexer HTTP API. */
 
+import { RequestDeduplicator } from "./dedupe";
 import { DEFAULT_MAX_AGE_SECONDS, type CoverageStatus } from "./format";
+import { collectPages } from "./pagination";
 import { streamReports, type ReportStream, type StreamReportsOptions } from "./report-stream";
 
 /** Re-exported coverage status for use with {@link IndexerClient.batchCoverageStatus}. */
@@ -68,6 +70,15 @@ export interface ReporterReportsPage {
   reports: IndexerReporterReport[];
   /** Pass as `before` for the next older page; null when there are no more. */
   nextBefore: number | null;
+}
+
+/** Result of walking all pages of a reporter's report history. */
+export interface ReporterReportsResult {
+  reports: IndexerReporterReport[];
+  /** False when the walk stopped at `maxPages` or a cursor did not move older. */
+  complete: boolean;
+  /** Number of pages fetched. */
+  pages: number;
 }
 
 export interface IndexerCoverage {
@@ -239,6 +250,7 @@ export class IndexerAbortError extends Error {
 
 export class IndexerClient {
   private readonly base: string;
+  private readonly inflight = new RequestDeduplicator();
 
   constructor(
     baseUrl: string,
@@ -358,6 +370,43 @@ export class IndexerClient {
       opts,
     );
     return { reports: body.reports, nextBefore: body.next_before ?? null };
+  }
+
+  /**
+   * Walk every page of a reporter's report history, newest first, merging all
+   * pages into one result. Stops when the last page is reached, at `maxPages`
+   * (default 100), or when the cursor fails to move older; `complete` says
+   * whether the oldest report was reached.
+   *
+   * Per-request options (signal, timeout) apply to each page request.
+   */
+  async reporterReportsAll(
+    address: string,
+    query: ReporterReportsQuery = {},
+    opts?: RequestOptions & { maxPages?: number },
+  ): Promise<ReporterReportsResult> {
+    const { maxPages, ...reqOpts } = opts ?? {};
+    const result = await collectPages<IndexerReporterReport>(
+      async (before) => {
+        const page = await this.reporterReports(
+          address,
+          before === undefined ? query : { ...query, before },
+          reqOpts,
+        );
+        return { items: page.reports, nextCursor: page.nextBefore };
+      },
+      maxPages === undefined ? {} : { maxPages },
+    );
+    return { reports: result.items, complete: result.complete, pages: result.pages };
+  }
+
+  /** Alias for {@link reporterReportsAll}. */
+  allReporterReports(
+    address: string,
+    query: ReporterReportsQuery = {},
+    opts?: RequestOptions & { maxPages?: number },
+  ): Promise<ReporterReportsResult> {
+    return this.reporterReportsAll(address, query, opts);
   }
 
   network(opts?: RequestOptions): Promise<IndexerNetwork> {
@@ -519,6 +568,14 @@ export class IndexerClient {
   }
 
   private get<T>(path: string, opts?: RequestOptions): Promise<T> {
+    // A caller-supplied signal owns its request; do not share it with others.
+    if (opts?.signal) return this.getUncached<T>(path, opts);
+    const timeoutMs = opts?.timeoutMs ?? this.defaultTimeoutMs ?? "";
+    const key = `${path}|${String(timeoutMs)}`;
+    return this.inflight.run(key, () => this.getUncached<T>(path, opts));
+  }
+
+  private getUncached<T>(path: string, opts?: RequestOptions): Promise<T> {
     return this.request(opts, async (init) => {
       const res = await this.fetchImpl(`${this.base}${path}`, {
         ...init,

@@ -109,6 +109,7 @@ export function Header() {
     nav.current?.querySelector<HTMLElement>("a")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         setOpen(false);
         button.current?.focus();
       }

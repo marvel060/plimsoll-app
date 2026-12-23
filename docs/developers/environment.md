@@ -24,6 +24,20 @@ build. Changing them after the build has no effect, because the site is static.
 The Sentry DSN is public configuration; leave it unset to disable client error
 reporting.
 
+The app reads the selected network passphrase from wallets that support
+`getNetwork` and uses that detected passphrase for signing. xBull, Albedo,
+Lobstr and Hana do not expose this method, so the app falls back to the
+build-configured passphrase for those wallets. A detected passphrase that
+differs from the configured deployment is rejected; other network lookup
+errors are surfaced rather than treated as unsupported detection.
+
+A different network cannot be selected at runtime because the RPC, Horizon,
+contracts, indexer and asset list are all build-time configuration. The
+repository currently supplies contract addresses only for testnet. To use
+another network, configure its endpoints and deployed contract IDs above before
+building; the app will then detect and use that deployment when the connected
+wallet selects it.
+
 ## Indexer
 
 | Variable | Required | Default | Purpose |

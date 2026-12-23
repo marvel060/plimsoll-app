@@ -1,4 +1,7 @@
 export * from "./cache";
+export * from "./dedupe";
+export * from "./offline-cache";
+export * from "./pagination";
 export * from "./types";
 export * from "./format";
 export * from "./contract";

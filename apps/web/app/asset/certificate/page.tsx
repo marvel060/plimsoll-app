@@ -75,7 +75,7 @@ function CertificateDetail() {
             { label: "Certificate" },
           ]}
         />
-        <button className="button no-print" onClick={() => window.print()}>
+        <button type="button" className="button no-print" onClick={() => window.print()}>
           Print / Save as PDF
         </button>
       </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ago, formatUnits, shortAddress } from "@plimsoll/sdk";
 import type { AssetView } from "@/lib/data";
 import { Gauge, StatusDot, StatusPill, TierPill, ratioText, statusOf } from "./ui";
+import { QuickActionsMenu } from "./QuickActionsMenu";
 
 export interface AssetSelection {
   checked: boolean;
@@ -48,6 +49,7 @@ export function AssetCard({
               <TierPill tier={c.tier} />
             </div>
           ) : null}
+          <QuickActionsMenu sac={asset.sac} code={asset.code} style={{ marginLeft: "auto" }} />
         </div>
       </Link>
       <div className="asset-card-status">

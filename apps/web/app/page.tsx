@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AssetCard } from "@/components/AssetCard";
+import { VirtualizedAssetGrid } from "@/components/VirtualizedAssetGrid";
 import { CoverageLegend, Skeleton, TierLegend, nowSecs } from "@/components/ui";
 import { RefreshControls } from "@/components/RefreshControls";
 import {
@@ -293,29 +294,57 @@ function Dashboard() {
         </p>
       ) : null}
 
-      <div className="grid mt" aria-busy={assets === null}>
-        {assets === null && !error
-          ? [0, 1].map((i) => (
-              <div className="card" key={i} style={{ display: "grid", gap: 12 }}>
-                <Skeleton height={26} width="40%" />
-                <Skeleton height={36} width="55%" />
-                <Skeleton height={14} />
-                <Skeleton height={14} width="70%" />
-              </div>
-            ))
-          : filtered?.map((a) => (
-              <AssetCard
-                key={a.sac}
-                asset={a}
-                now={now}
-                selection={{
-                  checked: selected.includes(a.sac),
-                  disabled: full && !selected.includes(a.sac),
-                  onToggle: () => toggle(a.sac),
-                }}
-              />
-            ))}
-      </div>
+      {filtered && filtered.length > 80 ? (
+        <div className="mt">
+          <p id="asset-list-help" className="sr-only">
+            Scroll this list to browse all assets. Keyboard focus makes every result available for
+            sequential navigation.
+          </p>
+          <VirtualizedAssetGrid
+            count={filtered.length}
+            label={`Listed assets, ${filtered.length} results`}
+            instructionsId="asset-list-help"
+            renderItem={(index) => {
+              const a = filtered[index]!;
+              return (
+                <AssetCard
+                  asset={a}
+                  now={now}
+                  selection={{
+                    checked: selected.includes(a.sac),
+                    disabled: full && !selected.includes(a.sac),
+                    onToggle: () => toggle(a.sac),
+                  }}
+                />
+              );
+            }}
+          />
+        </div>
+      ) : (
+        <div className="grid mt" aria-busy={assets === null}>
+          {assets === null && !error
+            ? [0, 1].map((i) => (
+                <div className="card" key={i} style={{ display: "grid", gap: 12 }}>
+                  <Skeleton height={26} width="40%" />
+                  <Skeleton height={36} width="55%" />
+                  <Skeleton height={14} />
+                  <Skeleton height={14} width="70%" />
+                </div>
+              ))
+            : filtered?.map((a) => (
+                <AssetCard
+                  key={a.sac}
+                  asset={a}
+                  now={now}
+                  selection={{
+                    checked: selected.includes(a.sac),
+                    disabled: full && !selected.includes(a.sac),
+                    onToggle: () => toggle(a.sac),
+                  }}
+                />
+              ))}
+        </div>
+      )}
 
       {filtered && filtered.length === 0 && debouncedQuery.trim() ? (
         <p className="notice notice-info mt">No assets match &ldquo;{debouncedQuery}&rdquo;.</p>
