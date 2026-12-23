@@ -586,6 +586,8 @@ main {
 .grid {
   display: grid;
   gap: var(--space-4);
+  width: 100%;
+  max-width: 100%;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
 .grid > *,
@@ -600,12 +602,15 @@ main {
 }
 .asset-card {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   transition: border-color 0.15s;
 }
 .asset-card-link {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
@@ -640,6 +645,15 @@ main {
 .asset-head > .pill {
   flex: none;
   white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .asset-card .asset-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .asset-card .asset-head > * {
+    max-width: 100%;
+  }
 }
 .asset-code {
   font-size: 1.35rem;
@@ -1413,6 +1427,19 @@ pre {
   border-radius: 6px;
   min-height: 1em;
 }
+.page-transition {
+  animation: page-enter 180ms ease-out both;
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 @keyframes shimmer {
   from {
     background-position: 200% 0;
@@ -1422,7 +1449,8 @@ pre {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton,
+  .page-transition {
     animation: none;
   }
 }
@@ -1525,6 +1553,90 @@ th button.sort-btn {
 th button.sort-btn:focus-visible {
   outline: 2px solid var(--sea);
   outline-offset: 2px;
+}
+
+/* data table: column visibility menu and sort indicators */
+.data-table th button.sort-btn {
+  white-space: nowrap;
+}
+.data-table .sort-indicator {
+  color: var(--ink-3);
+  font-size: 0.85em;
+}
+.data-table th[aria-sort="ascending"] .sort-indicator,
+.data-table th[aria-sort="descending"] .sort-indicator {
+  color: var(--ink);
+}
+.data-table-caption {
+  caption-side: top;
+  text-align: left;
+  padding: 10px 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.data-table-empty {
+  color: var(--ink-3);
+  text-align: center;
+  padding: 24px 14px;
+}
+.data-table-toolbar {
+  position: relative;
+  margin-bottom: 10px;
+}
+.column-menu {
+  position: relative;
+  display: inline-block;
+}
+.column-menu-summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  padding: 4px 10px;
+}
+.column-menu-summary::-webkit-details-marker {
+  display: none;
+}
+.column-menu-summary:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 2px;
+}
+.column-menu-panel {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 0;
+  margin: 0;
+  padding: 10px 12px;
+  min-width: 190px;
+  max-width: calc(100vw - 32px);
+  max-height: 60vh;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.column-menu-panel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.column-menu-panel input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+.column-menu-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  white-space: normal;
 }
 
 /* history chart */
@@ -1749,6 +1861,42 @@ button.filter-toggle {
 .dispute-toast > .notice {
   pointer-events: auto;
   box-shadow: var(--shadow-toast);
+}
+
+/* back-to-top button (components/BackToTop.tsx) */
+.back-to-top {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+  font-size: 0.85rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+.back-to-top:hover {
+  border-color: var(--ink-3);
+}
+@media (max-width: 480px) {
+  .back-to-top {
+    right: var(--space-3);
+    bottom: var(--space-3);
+  }
+}
+@media print {
+  .back-to-top {
+    display: none !important;
+  }
 }
 
 /* reporter directory filters */
