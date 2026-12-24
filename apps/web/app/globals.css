@@ -531,7 +531,8 @@ main {
   justify-content: space-between;
   align-items: center;
 }
-.indexer-status {
+.indexer-status,
+.rpc-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1952,6 +1953,65 @@ button.filter-toggle {
 }
 .filter-panel[hidden] {
   display: none;
+}
+
+/* Mobile-first audit (#223): 360px phones must not scroll sideways, zoom on
+   focus, or offer sub-44px primary touch targets. */
+@media (max-width: 640px) {
+  .wrap {
+    padding: 0 var(--space-3);
+  }
+  main {
+    padding: var(--space-5) 0 var(--space-8);
+  }
+  input,
+  select,
+  textarea {
+    /* 16px stops iOS Safari auto-zooming the page on focus. */
+    font-size: 16px;
+    min-height: 44px;
+  }
+  button,
+  .button {
+    min-height: 44px;
+  }
+  .nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  th,
+  td {
+    padding: 8px 10px;
+  }
+  .table-wrap {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  }
+  .card {
+    padding: var(--space-4);
+  }
+  .asset-card .asset-head {
+    padding-right: 0;
+    flex-wrap: wrap;
+  }
+  .asset-card-status {
+    position: static;
+    margin-bottom: var(--space-2);
+  }
+  pre,
+  code,
+  .mono {
+    overflow-wrap: anywhere;
+  }
+  img,
+  svg,
+  video {
+    max-width: 100%;
+  }
 }
 
 /* quick actions menu on asset cards */

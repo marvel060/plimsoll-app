@@ -4,6 +4,10 @@
 contracts through RPC simulation, builds prepared transactions for writes, and
 wraps the indexer API. It never holds keys.
 
+For React applications, [`@plimsoll/react`](../../packages/react/README.md)
+provides `useCoverageStatus`, `useReports`, and `useReporter` hooks over the
+SDK's indexer and contract clients.
+
 ## Read coverage
 
 ```ts
@@ -132,6 +136,39 @@ const hash = await plimsoll.submit(signedTxXdr);
 
 const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 ```
+
+### Contract event listener
+
+`subscribeContractEvents(handlers, options?)` polls Soroban RPC `getEvents` for
+the coverage ledger and reporter registry and dispatches typed events to the
+handler that matches their `type`:
+
+```ts
+import { subscribeContractEvents } from "@plimsoll/sdk";
+
+const sub = subscribeContractEvents({
+  reserve_posted: (event) => console.log(event.sac, event.tier, event.amount),
+  supply_posted: (event) => console.log(event.sac, event.amount),
+  reporter_set: (event) => console.log(event.reporter, event.role, event.name),
+});
+
+// later:
+sub.unsubscribe();
+```
+
+Supported event types are `asset_listed`, `supply_posted`, `reserve_posted`,
+`admin_transferred`, `reporter_set` and `reporter_revoked`. Each event carries
+`id`, `contractId`, `ledger`, `ledgerClosedAt` and `txHash`, plus its decoded
+fields. Amounts are `bigint` in smallest units; hashes are lowercase hex.
+
+The listener starts at the latest ledger unless you pass `startLedger` or a
+saved `cursor`. Save the cursor with `onCursor` and pass it back to resume
+without gaps. Poll errors go to `onError` and polling continues. Pass an
+`AbortSignal` as `signal` or call `unsubscribe()` to stop.
+
+`decodeContractEvent(event)` decodes one raw RPC event (returns `null` for
+unknown events), and `fetchContractEvents({ cursor?, startLedger?, limit? })`
+fetches one page of decoded events.
 
 ### `IndexerClient`
 

@@ -35,6 +35,12 @@ function ReporterDetail() {
       <p className="sub">
         <Link href="/reporters/">Reporters</Link>
         {address ? <> / {shortAddress(address, 6)}</> : null}
+        {address ? (
+          <>
+            {" · "}
+            <Link href={`/reporters/${encodeURIComponent(address)}/analytics/`}>Analytics</Link>
+          </>
+        ) : null}
       </p>
       {query.ok ? (
         <ReporterProfile key={address} address={address} />

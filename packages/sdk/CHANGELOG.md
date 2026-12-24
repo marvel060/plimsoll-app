@@ -26,6 +26,15 @@ format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   asynchronous calls. `IndexerClient` GET requests, `PlimsollContracts` /
   `CoveredVaultClient` contract reads and `RpcCache` misses now share one
   in-flight request per identical query.
+- Transaction builder composability: `PlimsollContracts.transaction(source)`
+  chains writes (`listAsset`, `postReserve`, `disputeReport`, `setReporter`,
+  `revoke`, `deploySac`, or raw operations via `addOperation`) and `build()`
+  prepares them in order with consecutive sequence numbers from one account
+  read. Soroban allows one contract operation per transaction, so a chain
+  returns one prepared XDR per operation to sign and submit in array order.
+  Each write also gained an `*Operation` builder, and
+  `prepareBatch(source, ops)` prepares an operation list directly. The
+  existing `prepare*` shortcuts are unchanged.
 - `IndexerClient.reconcileStatus(sac?)` reads `GET /v1/reconcile`, the last run
   of the indexer's state reconciler, optionally for one asset. A `404` from an
   indexer without the endpoint resolves to `null` rather than throwing.

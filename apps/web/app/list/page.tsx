@@ -15,6 +15,7 @@ import { config, explorer } from "@/lib/config";
 import { contracts, loadAssets } from "@/lib/data";
 import { CopyButton } from "@/components/ui";
 import { unissuedWarning } from "@/lib/watch";
+import { registrationState, registrationSteps } from "@/lib/asset-registration";
 import { connectWallet, signXdr } from "@/lib/wallet";
 
 type Step =
@@ -62,9 +63,28 @@ export default function ListPage() {
   }, [issuer, issuerValid]);
 
   const warning = unissuedWarning(code, issuerCodes);
+  const [listedOnLedger, setListedOnLedger] = useState<boolean | null>(null);
+  const regState = registrationState(code, issuer, listedOnLedger, null);
 
   const valid = /^[a-zA-Z0-9]{1,12}$/.test(code) && issuerValid;
   const sac = valid ? sacAddress(code, issuer, config.network.networkPassphrase) : "";
+
+  useEffect(() => {
+    setListedOnLedger(null);
+    if (!sac) return;
+    let cancelled = false;
+    contracts
+      .getAsset(sac)
+      .then((a) => {
+        if (!cancelled) setListedOnLedger(a !== null);
+      })
+      .catch(() => {
+        if (!cancelled) setListedOnLedger(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sac]);
 
   const signAndSend = async (prepare: (source: string) => Promise<string>, label: string) => {
     const source = await connectWallet();
@@ -191,6 +211,26 @@ export default function ListPage() {
           </button>
         </div>
       </form>
+
+      <section aria-label="Registration status" className="card mt" style={{ maxWidth: 680 }}>
+        <h2 style={{ marginTop: 0 }}>Submit for coverage indexing</h2>
+        {regState.kind === "already-listed" ? (
+          <p className="notice notice-ok">
+            Already listed — the indexer is already tracking this asset.{" "}
+            <Link href={`/asset/?sac=${sac}`}>Open the asset page</Link>
+          </p>
+        ) : null}
+        {regState.kind === "invalid" ? (
+          <p className="notice notice-bad" role="alert">
+            {regState.error}
+          </p>
+        ) : null}
+        <ol>
+          {registrationSteps(regState).map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
 
       <div aria-live="polite" className="mt" style={{ maxWidth: 680 }}>
         {step.kind === "busy" ? <p className="notice notice-info">{step.msg}</p> : null}

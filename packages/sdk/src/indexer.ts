@@ -145,6 +145,14 @@ export interface IndexerReporter {
   reputation?: number;
 }
 
+/** Whether open disputes hold a reporter's stake. */
+export interface IndexerStakeLock {
+  locked: boolean;
+  unlock_ledger: number | null;
+  as_of_ledger?: number;
+  disputes?: unknown[];
+}
+
 export interface IndexerNetwork {
   network_passphrase: string;
   rpc_url: string;
@@ -370,6 +378,22 @@ export class IndexerClient {
       opts,
     );
     return { reports: body.reports, nextBefore: body.next_before ?? null };
+  }
+
+  /** GET /v1/reporters/{address}/stake-lock; null for unknown reporter/older indexer. */
+  async reporterStakeLock(
+    address: string,
+    opts?: RequestOptions,
+  ): Promise<IndexerStakeLock | null> {
+    try {
+      return await this.get<IndexerStakeLock>(
+        `/v1/reporters/${encodeURIComponent(address)}/stake-lock`,
+        opts,
+      );
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return null;
+      throw err;
+    }
   }
 
   /**
